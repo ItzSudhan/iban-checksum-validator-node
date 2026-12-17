@@ -43,21 +43,25 @@ function run(buf, out) {
           while (c === 32) c = buf[++i];
           const d2 = c - 48;
           if (d2 >>> 0 < 10) {
-            let rem = 0, len = 4;
+            // Digits are tested first (most common), and spaces are counted
+            // instead of counting every character: the length is the bytes
+            // walked less the spaces.
+            const start = i;
+            let rem = 0, spaces = 0;
             for (;;) {
               c = buf[++i];
-              if (c === 32) continue;
               const d = c - 48;
               if (d >>> 0 < 10) rem = rem * 10 + d;
+              else if (c === 32) { spaces++; continue; }
               else {
                 const l = (c | 32) - 97;
                 if (l >>> 0 < 26) rem = rem * 100 + l + 10;
                 else break;
               }
-              if (++len > 34) break;
               if (rem >= 10000000) rem %= 97;
             }
-            if (c === 10 && len >= 15) ok = ((rem % 97) * 27 + c1 * 10000 + c2 * 100 + d1 * 10 + d2) % 97 === 1;
+            const len = i - start - spaces + 3;
+            if (c === 10 && len >= 15 && len <= 34) ok = ((rem % 97) * 27 + c1 * 10000 + c2 * 100 + d1 * 10 + d2) % 97 === 1;
           }
         }
       }
@@ -70,7 +74,10 @@ function run(buf, out) {
       out[o + 7] = 76; out[o + 8] = 73; out[o + 9] = 68; out[o + 10] = 10;
       o += 11;
     }
-    i = c === 10 ? i + 1 : buf.indexOf(10, i) + 1;
+    // a line given up early: walk to its line feed (lines are short, so this
+    // beats a native indexOf call)
+    while (c !== 10) c = buf[++i];
+    i++;
   }
   return o;
 }
